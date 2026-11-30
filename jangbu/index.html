@@ -1002,7 +1002,7 @@ view();
  S.user=user;
  try{S.uid=user?await user.id():null}catch(e){}
  try{S.admin=user?(!!(await user.canEdit())||!!(await user.isOwner())):true}catch(e){S.admin=true}
-if(!S.admin){msg('직원 모드: 장부 수량 입력만 할 수 있습니다.');$('#pastNote').textContent='지난 날짜는 회색으로 잠겨 있습니다 (수정은 사장님께).'}
+if(!S.admin){$('#pastNote').textContent='지난 날짜는 회색으로 잠겨 있습니다 (수정은 사장님께).'}
  view();subRoles();
  if(user&&user.me){try{const me=await user.me();$('#whoName').textContent=me.name||me.email||''}catch(e){}}
  const t=setTimeout(()=>sync('데이터를 아직 불러오지 못했습니다'),10000);
