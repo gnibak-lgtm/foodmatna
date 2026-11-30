@@ -65,6 +65,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .grid input::-webkit-outer-spin-button,.grid input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .grid input:focus{background:light-dark(#e8f1fb,#1d3046);outline:2px solid var(--blue);outline-offset:-2px}
 .grid input.x{color:var(--blue)}
+.grid .pcol{width:58px;min-width:58px;max-width:58px;border-left:1px solid var(--rule);text-align:center;background:var(--paper)}
+.grid .pbtn{min-height:30px;padding:2px 8px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:700;font-size:13px;cursor:pointer}
+.grid .pbtn:disabled{background:transparent;border-color:var(--rule2);color:var(--rule);cursor:not-allowed}
 .grid input:read-only{color:var(--mute);cursor:not-allowed;background:light-dark(#f1f3f5,#171c23)}
 .grid tfoot td,.grid tfoot th{background:var(--paper);font-weight:700;padding:6px 6px;font-size:14px;text-align:right}
 .grid tfoot tr.sum td{color:var(--red);font-size:15px;border-top:2px solid var(--ink)}
@@ -162,7 +165,7 @@ table.list tr.site td{background:var(--paper);font-weight:800;padding-top:12px}
   <div class="bar"><label class="f">월<input type="month" id="ym1"></label></div>
   <div class="f" style="font-size:13px;color:var(--mute);margin-bottom:4px">현장</div>
   <div class="tabs" id="siteTabs"></div>
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px"><button class="btn pri" id="prtOpen" type="button">주문 라벨 인쇄</button><span class="note">칸에 숫자만 입력하면 자동 저장됩니다. <span id="pastNote"></span></span></div>
+<p class="note" style="margin:6px 0 10px">칸에 숫자만 입력하면 자동 저장됩니다. 오늘 줄의 '인쇄'를 누르면 이 현장의 업종별 라벨이 나옵니다. <span id="pastNote"></span></p>
   <div id="gridWrap" class="scroll"></div>
  </section>
 
@@ -354,14 +357,14 @@ function buildGrid(){
  if(!Object.keys(S.vendors).length){wrap.innerHTML='<div class="banner">아직 거래처가 없습니다. <b>거래처 관리</b> 탭에서 현장명·업종·업체·단가를 등록하세요.</div>';return}
  const n=daysIn(S.ym);const t=new Date();const tday=(`${t.getFullYear()}-${pad(t.getMonth()+1)}`===S.ym)?t.getDate():0;
  const gs=groups(vs);
- let h=`<table class="grid"><thead><tr><th class="dcol" rowspan="2">${esc(S.ym.slice(2).replace('-','년 '))}월</th>`+gs.map(g=>`<th class="vh vn" colspan="${vs.length}">${g[1]}</th>`).join('')+`</tr><tr>`+gs.map(()=>vs.map(([id,v],i)=>`<th class="${i?'':'vh'}" title="${esc([v.trade,v.company].filter(Boolean).join(' · '))}"><span style="display:block;overflow:hidden;text-overflow:ellipsis">${esc(v.trade||'')}</span>${v.company?`<span class="t">${esc(v.company)}</span>`:''}</th>`).join('')).join('')+`</tr></thead><tbody>`;
+ let h=`<table class="grid"><thead><tr><th class="dcol" rowspan="2">${esc(S.ym.slice(2).replace('-','년 '))}월</th>`+gs.map(g=>`<th class="vh vn" colspan="${vs.length+1}">${g[1]}</th>`).join('')+`</tr><tr>`+gs.map(()=>vs.map(([id,v],i)=>`<th class="${i?'':'vh'}" title="${esc([v.trade,v.company].filter(Boolean).join(' · '))}"><span style="display:block;overflow:hidden;text-overflow:ellipsis">${esc(v.trade||'')}</span>${v.company?`<span class="t">${esc(v.company)}</span>`:''}</th>`).join('')+'<th class="pcol">인쇄</th>').join('')+`</tr></thead><tbody>`;
  for(let d=1;d<=n;d++){
   const w=wd(S.ym,d);
   h+=`<tr class="${w===0?'sun':''} ${d===tday?'today':''}"><th class="dcol">${d}<span class="w">${WD[w]}</span>${d===tday?'<span class="tday">오늘</span>':''}</th>`;
-  h+=gs.map(g=>vs.map(([id,v],i)=>`<td class="${i?'':'c0'}"><input class="${g[0]==='x'?'x':''}" inputmode="numeric" type="number" min="0" data-v="${esc(id)}" data-d="${d}" data-k="${g[0]}" aria-label="${d}일 ${esc(v.trade||'')} ${g[1]}"></td>`).join('')).join('');
+  h+=gs.map(g=>vs.map(([id,v],i)=>`<td class="${i?'':'c0'}"><input class="${g[0]==='x'?'x':''}" inputmode="numeric" type="number" min="0" data-v="${esc(id)}" data-d="${d}" data-k="${g[0]}" aria-label="${d}일 ${esc(v.trade||'')} ${g[1]}"></td>`).join('')+`<td class="pcol"><button type="button" class="pbtn" data-pk="${g[0]}" data-pd="${d}" ${d===tday?'':'disabled'} title="${d===tday?`오늘 ${g[1]} 라벨 인쇄`:'오늘만 인쇄할 수 있습니다'}">인쇄</button></td>`).join('');
   h+='</tr>';
  }
- h+='</tbody><tfoot><tr class="sum"><th class="dcol">계</th>'+gs.map(g=>vs.map(([id],i)=>`<td class="${i?'':'c0'}" style="text-align:center" data-f="cnt" data-v="${esc(id)}" data-k="${g[0]}"></td>`).join('')).join('')+'</tr></tfoot></table>';
+ h+='</tbody><tfoot><tr class="sum"><th class="dcol">계</th>'+gs.map(g=>vs.map(([id],i)=>`<td class="${i?'':'c0'}" style="text-align:center" data-f="cnt" data-v="${esc(id)}" data-k="${g[0]}"></td>`).join('')+'<td class="pcol"></td>').join('')+'</tr></tfoot></table>';
  const mm=S.metas[S.ym]||{};
  wrap.innerHTML=(mm.closed?`<div class="banner"><b>${+S.ym.slice(5)}월은 마감되었습니다.</b> 수량을 고칠 수 없습니다.${S.admin?' 고쳐야 하면 월말 정산에서 마감을 해제하세요.':' 고쳐야 하면 사장님께 말씀하세요.'}</div>`:'')+h;
  fillGrid();
@@ -957,7 +960,15 @@ function openPrint(){
  $('#pClose').onclick=closeOv;
  $('#pGo').onclick=()=>{const r=upd();if(!r.n)return toast('인쇄할 주문이 없습니다');flushAll();$('#printArea').innerHTML=r.html;closeOv();setTimeout(()=>{window.print();},100)};
 }
-$('#prtOpen').onclick=openPrint;
+// 오늘 줄 인쇄 버튼: 이 현장, 해당 식사(참/중식) 라벨 + 합계표
+function printNow(meal,d){
+ const t=new Date();const ds=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
+ if(`${S.ym}-${pad(d)}`!==ds)return toast('오늘만 인쇄할 수 있습니다');
+ flushAll();const r=slips(ds,meal,'site',true);
+ if(!r.n)return toast(`오늘 ${meal==='b'?'참':'중식'} 주문이 없습니다`);
+ $('#printArea').innerHTML=r.html;setTimeout(()=>window.print(),100);
+}
+$('#gridWrap').addEventListener('click',e=>{const b=e.target.closest('.pbtn');if(b&&!b.disabled)printNow(b.dataset.pk,+b.dataset.pd)});
 window.addEventListener('afterprint',()=>{$('#printArea').innerHTML=''});
 
 function openOv(h){$('#ovBody').innerHTML=h;$('#ov').classList.remove('hide');$('#ov').scrollTop=0}
