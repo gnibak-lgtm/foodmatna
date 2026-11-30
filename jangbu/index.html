@@ -120,6 +120,28 @@ table.list tr.site td{background:var(--paper);font-weight:800;padding-top:12px}
 #gate .g{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:10px 22px;border-radius:10px;border:1px solid var(--rule);background:#fff;color:#1b2433;font-weight:700;font-size:17px;cursor:pointer;margin-top:18px}
 #who{font-size:13px;opacity:.85;display:flex;gap:8px;align-items:center}
 #who button{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:13px}
+#printArea{display:none}
+.slipPrev{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;max-height:50vh;overflow:auto;padding:4px}
+.slip{width:72mm;background:#fff;color:#000;font-family:"Noto Sans KR",sans-serif;padding:3mm 3mm 5mm;box-sizing:border-box}
+.slipPrev .slip{box-shadow:0 1px 4px rgba(0,0,0,.35);border-radius:4px}
+.slip .h{display:flex;justify-content:space-between;font-size:13px;border-bottom:1px dashed #000;padding-bottom:4px;margin-bottom:6px}
+.slip .site{font-size:18px;font-weight:700}
+.slip .trade{font-size:34px;font-weight:800;line-height:1.15;word-break:keep-all}
+.slip .co{font-size:16px;margin-bottom:6px}
+.slip .cnt{display:flex;justify-content:space-between;align-items:baseline;font-size:22px;font-weight:700;border-top:2px solid #000;padding-top:4px;margin-top:4px}
+.slip .cnt b{font-size:40px;line-height:1}
+.slip table{width:100%;border-collapse:collapse;font-size:15px}
+.slip td{padding:2px 0;border-bottom:1px dotted #000}
+.slip td.n{text-align:right;font-weight:700}
+.slip .tot{font-size:22px;font-weight:800;text-align:right;margin-top:6px}
+@media print{
+ @page{margin:0}
+ html,body{background:#fff!important}
+ body>*:not(#printArea){display:none!important}
+ #printArea{display:block!important}
+ #printArea .slip{break-after:page;page-break-after:always}
+ #printArea .slip:last-child{break-after:auto;page-break-after:auto}
+}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:60;font-weight:700}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.form,.stmt .meta{grid-template-columns:minmax(0,1fr)}h1 small{display:none}}
 @media(max-width:600px){table.list{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}.stack td:empty{display:none}.stack tr.site{padding-block:6px}.stack tr.site td{padding-inline-start:0}.stack tr.site td::before{display:none}}
@@ -140,7 +162,7 @@ table.list tr.site td{background:var(--paper);font-weight:800;padding-top:12px}
   <div class="bar"><label class="f">월<input type="month" id="ym1"></label></div>
   <div class="f" style="font-size:13px;color:var(--mute);margin-bottom:4px">현장</div>
   <div class="tabs" id="siteTabs"></div>
-<p class="note" style="margin:6px 0 10px">칸에 숫자만 입력하면 자동 저장됩니다. <span id="pastNote"></span></p>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px"><button class="btn pri" id="prtOpen" type="button">주문 라벨 인쇄</button><span class="note">칸에 숫자만 입력하면 자동 저장됩니다. <span id="pastNote"></span></span></div>
   <div id="gridWrap" class="scroll"></div>
  </section>
 
@@ -195,6 +217,7 @@ table.list tr.site td{background:var(--paper);font-weight:800;padding-top:12px}
 </main>
 
 <div id="ov" class="ov hide"><div class="sheet" id="ovBody"></div></div>
+<div id="printArea"></div>
 
 <script>
 {
@@ -900,6 +923,42 @@ $('#bk_in').onchange=async e=>{
  for(const k of keys){try{await S.db.doc(k).set(data[k]);ok++}catch(x){fail++}}
  box.textContent=`불러오기 완료: ${ok}개${fail?` · 실패 ${fail}개`:''}`;logAdd(curYm(),{a:'import',n:ok});e.target.value='';
 };
+
+// ---------- 주문 라벨 인쇄 (80mm 영수증 프린터) ----------
+function slips(dateStr,meal,scope,withSum){
+ const [y,m,dd]=dateStr.split('-').map(Number);const ym=`${y}-${pad(m)}`;const day=String(dd);
+ const led=S.ledgers[ym]||{};const wdn=WD[new Date(y,m-1,dd).getDay()];const dlab=`${m}/${dd}(${wdn})`;
+ const kinds=meal==='both'?[['b','참'],['l','중식']]:meal==='b'?[['b','참']]:[['l','중식']];
+ const vs=vendorsOf(scope==='site'?S.site:'',false).sort((a,b)=>(a[1].site||'').localeCompare(b[1].site||'','ko')||(+a[1].order||0)-(+b[1].order||0));
+ const rows=[];
+ for(const [id,v] of vs){const e=((led[id]||{}).d||{})[day]||{};const c=kinds.map(([k,lab])=>[lab,+e[k]||0]).filter(x=>x[1]);if(c.length)rows.push({v,c})}
+ const biz=esc(S.cfg.biz||'푸드맛나');let out='';
+ if(withSum&&rows.length){
+  const bySite={};rows.forEach(r=>(bySite[r.v.site]||(bySite[r.v.site]=[])).push(r));
+  const tot={};rows.forEach(r=>r.c.forEach(([lab,n])=>tot[lab]=(tot[lab]||0)+n));
+  out+=`<div class="slip"><div class="h"><span>${biz} 주문 합계</span><span>${dlab}</span></div>`+Object.keys(bySite).map(s=>`<div class="site" style="margin-top:6px">${esc(s)}</div><table>`+bySite[s].map(r=>`<tr><td>${esc(r.v.trade||'')}${r.v.company?' '+esc(r.v.company):''}</td><td class="n">${r.c.map(([l,n])=>`${l} ${n}`).join(' · ')}</td></tr>`).join('')+'</table>').join('')+`<div class="tot">${Object.entries(tot).map(([l,n])=>`${l} ${n}`).join(' / ')}</div></div>`;
+ }
+ out+=rows.map(r=>`<div class="slip"><div class="h"><span>${biz}</span><span>${dlab}</span></div><div class="site">${esc(r.v.site||'')}</div><div class="trade">${esc(r.v.trade||'')}</div>${r.v.company?`<div class="co">${esc(r.v.company)}</div>`:''}${r.c.map(([l,n])=>`<div class="cnt"><span>${l}</span><b>${n}</b></div>`).join('')}</div>`).join('');
+ return{html:out,n:rows.length};
+}
+function openPrint(){
+ const t=new Date();const today=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
+ const inMonth=today.slice(0,7)===S.ym;const def=inMonth?today:`${S.ym}-01`;
+ openOv(`<h2>주문 라벨 인쇄</h2><p class="note">업종마다 한 장씩 나옵니다. 주방 포장·배달 구분용.</p>
+ <div class="bar"><label class="f">날짜<input type="date" id="pDate" value="${def}" min="${S.ym}-01" max="${S.ym}-${pad(daysIn(S.ym))}"></label>
+ <label class="f">식사<select id="pMeal"><option value="l">중식</option><option value="b">참</option><option value="both">참 + 중식</option></select></label>
+ <label class="f">현장<select id="pScope"><option value="all">전체 현장</option><option value="site">${esc(S.site)}만</option></select></label>
+ <label class="f">합계표<select id="pSum"><option value="1">맨 앞에 포함</option><option value="0">빼기</option></select></label></div>
+ <div id="pInfo" class="note"></div><div class="slipPrev" id="pPrev"></div>
+ <p class="note">처음 한 번만: 인쇄 창에서 프린터를 영수증 프린터로, 용지를 80mm(또는 72mm)로, '머리글과 바닥글'은 끄기로 선택하세요.</p>
+ <div class="acts"><button class="btn" id="pClose">닫기</button><button class="btn pri" id="pGo">인쇄</button></div>`);
+ const upd=()=>{const r=slips($('#pDate').value,$('#pMeal').value,$('#pScope').value,$('#pSum').value==='1');$('#pPrev').innerHTML=r.html||'<div class="banner">이 날짜에 입력된 주문이 없습니다.</div>';$('#pInfo').textContent=r.n?`업종 ${r.n}장${$('#pSum').value==='1'?' + 합계표 1장':''}`:'';return r};
+ ['#pDate','#pMeal','#pScope','#pSum'].forEach(s=>$(s).addEventListener('input',upd));upd();
+ $('#pClose').onclick=closeOv;
+ $('#pGo').onclick=()=>{const r=upd();if(!r.n)return toast('인쇄할 주문이 없습니다');flushAll();$('#printArea').innerHTML=r.html;closeOv();setTimeout(()=>{window.print();},100)};
+}
+$('#prtOpen').onclick=openPrint;
+window.addEventListener('afterprint',()=>{$('#printArea').innerHTML=''});
 
 function openOv(h){$('#ovBody').innerHTML=h;$('#ov').classList.remove('hide');$('#ov').scrollTop=0}
 function closeOv(){$('#ov').classList.add('hide');$('#ovBody').innerHTML=''}
